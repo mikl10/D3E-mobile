@@ -160,7 +160,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-13f';
+const APP_V='2026-12-14a';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
@@ -178,7 +178,7 @@ $('sMail').onchange=$('sNom').onchange=()=>{SET={...SET,mail:$('sMail').value.tr
 function loadSnap(txt,quiet,name){loadSnap.err='';try{const t=String(txt||'').replace(/^\uFEFF/,'').trim(),nm=name?' « '+name+' »':'';
  if(!t)throw Error('le fichier'+nm+' est vide (pas encore téléchargé depuis OneDrive ?). Ouvrez-le une fois dans l’app Fichiers ou OneDrive pour qu’il se télécharge, puis recommencez.');
  if(t[0]==='<')throw Error('le fichier'+nm+' est une page web, pas le fichier de données D3E. Cela arrive quand on ouvre le lien de partage OneDrive dans Safari puis qu’on l’enregistre. À la place : app Fichiers (ou OneDrive) → dossier partagé par le bureau → choisissez directement d3e_mobile.json.');
- let j0;try{j0=JSON.parse(unmoji(t))}catch{throw Error('le fichier'+nm+' n’est pas un fichier de données D3E (contenu illisible). Choisissez d3e_mobile.json (dossier OneDrive partagé par le bureau) ou d3e_mobile_donnees.json.')}
+ let j0;try{j0=JSON.parse(unmoji(t))}catch{throw Error('le fichier'+nm+' n’est pas un fichier de données D3E (contenu illisible). Choisissez d3e_mobile.json (dossier OneDrive partagé par le bureau).')}
  const j=deepFix(j0);if(j.type!=='d3e-snapshot')throw Error('ce n’est pas le fichier de listes D3E');SNAP=j;LS.set('d3e_snap',j);init();drawSet();if(!quiet)toast('✔ Données importées'+(j.affaires?' ('+j.affaires.length+' affaires en cours)':''));return true}catch(x){loadSnap.err=x.message;if(!quiet)alert('Import impossible : '+x.message);return false}}
 $('bSnap').onclick=()=>$('fSnap').click();
 $('fSnap').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)loadSnap(await f.text(),false,f.name)};
