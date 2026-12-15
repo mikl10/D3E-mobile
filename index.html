@@ -152,7 +152,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-14h';
+const APP_V='2026-12-15a';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
@@ -167,13 +167,20 @@ $('thSel').onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;const 
 const shareUrl=async()=>{try{if(navigator.share){await navigator.share({title:'D3E Mobile',text:PG_TXT,url:PG_URL});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(PG_URL);toast('📋 Lien copié')}catch{prompt('Copiez le lien :',PG_URL)}};
 function drawSet(){$('appV').textContent='Version '+APP_V.slice(8,10)+'/'+APP_V.slice(5,7)+'/'+APP_V.slice(0,4)+(APP_V.length>10?' ('+APP_V.slice(10)+')':'');$('pgUrl').textContent=PG_URL;$('pgUrl').href=PG_URL;$('memSt').textContent='Mémoire : '+memInfo()+' Ko / 5 000 Ko';$('sMail').value=SET.mail||(SNAP&&SNAP.settings&&SNAP.settings.mailTo)||'';$('sNom').value=SET.nom||'';$('snapSt').textContent=SNAP?(SNAP.genere?new Date(SNAP.genere).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):fr(SNAP.date))+' · '+((SNAP.affaires||[]).length)+' affaires · '+((SNAP.listes||{}).clients||[]).length+' clients':'Aucune donnée importée'}
 $('sMail').onchange=$('sNom').onchange=()=>{SET={...SET,mail:$('sMail').value.trim(),nom:$('sNom').value.trim()};LS.set('d3e_set',SET)};
-function loadSnap(txt,quiet,name){loadSnap.err='';try{const t=String(txt||'').replace(/^\uFEFF/,'').trim(),nm=name?' « '+name+' »':'';
+const fdt=g=>new Date(g).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+// avertit avant d'importer un fichier plus ancien que les données du téléphone, ou une copie OneDrive pas à jour (date du fichier ≠ date écrite dedans)
+function snapWarn(j,lm){const L=[],g=j.genere?Date.parse(j.genere):0,cur=SNAP&&SNAP.genere?Date.parse(SNAP.genere):0;
+ if(cur&&g&&g<cur-60e3)L.push('Ce fichier contient des données du '+fdt(j.genere)+', plus anciennes que celles du téléphone (du '+fdt(SNAP.genere)+').');
+ else if(cur&&!g)L.push('Ce fichier est d’un ancien format, sans date précise : il est plus ancien que les données du téléphone (du '+fdt(SNAP.genere)+').');
+ if(lm&&g&&lm-g>30*60e3)L.push('Le fichier a été modifié le '+fdt(lm)+' mais les données qu’il contient datent du '+fdt(j.genere)+' : OneDrive n’a sans doute pas encore téléchargé la dernière version (ouvrez-le d’abord dans l’app OneDrive).');
+ return L.length?'⚠ '+L.join('\n\n')+'\n\nL’importer quand même ?\n(OK = importer · Annuler = garder les données actuelles)':''}
+function loadSnap(txt,quiet,name,lm){loadSnap.err='';loadSnap.cancel=false;try{const t=String(txt||'').replace(/^\uFEFF/,'').trim(),nm=name?' « '+name+' »':'';
  if(!t)throw Error('le fichier'+nm+' est vide (pas encore téléchargé depuis OneDrive ?). Ouvrez-le une fois dans l’app Fichiers ou OneDrive pour qu’il se télécharge, puis recommencez.');
  if(t[0]==='<')throw Error('le fichier'+nm+' est une page web, pas le fichier de données D3E. Cela arrive quand on ouvre le lien de partage OneDrive dans Safari puis qu’on l’enregistre. À la place : app Fichiers (ou OneDrive) → dossier partagé par le bureau → choisissez directement d3e_mobile.json.');
  let j0;try{j0=JSON.parse(unmoji(t))}catch{throw Error('le fichier'+nm+' n’est pas un fichier de données D3E (contenu illisible). Choisissez d3e_mobile.json (dossier OneDrive partagé par le bureau).')}
- const j=deepFix(j0);if(j.type!=='d3e-snapshot')throw Error('ce n’est pas le fichier de listes D3E');SNAP=j;LS.set('d3e_snap',j);init();drawSet();if(!quiet)toast('✔ Données importées'+(j.affaires?' ('+j.affaires.length+' affaires en cours)':''));return true}catch(x){loadSnap.err=x.message;if(!quiet)alert('Import impossible : '+x.message);return false}}
+ const j=deepFix(j0);if(j.type!=='d3e-snapshot')throw Error('ce n’est pas le fichier de listes D3E');{const w=snapWarn(j,lm);if(w&&!confirm(w)){loadSnap.cancel=true;return false}}SNAP=j;LS.set('d3e_snap',j);init();drawSet();if(!quiet)toast('✔ Données '+(j.genere?'du '+fdt(j.genere):'importées')+(j.affaires?' · '+j.affaires.length+' affaires en cours':''),6000);return true}catch(x){loadSnap.err=x.message;if(!quiet)alert('Import impossible : '+x.message);return false}}
 $('bSnap').onclick=()=>$('fSnap').click();
-$('fSnap').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)loadSnap(await f.text(),false,f.name)};
+$('fSnap').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)loadSnap(await f.text(),false,f.name,f.lastModified)};
 $('bWipe').onclick=()=>{if(confirm('Effacer toutes les données et saisies de ce téléphone ?')){try{localStorage.clear()}catch{}SNAP=null;OUT=[];SET={mail:'',nom:''};init();drawSet()}};
 function toast(t,ms){let e=$('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#29235c;color:#fff;padding:9px 16px;border-radius:10px;z-index:99;font-size:14px';document.body.append(e)}e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms||3000)}
 function init(){$('snapInfo').textContent=SNAP?(SNAP.genere?'données du '+new Date(SNAP.genere).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'listes du '+fr(SNAP.date)):'sans données';buildForm();badge();drawList();oShow()}
@@ -182,7 +189,7 @@ function init(){$('snapInfo').textContent=SNAP?(SNAP.genere?'données du '+new D
 const oReady=()=>false;
 function oShow(){const g=SNAP&&SNAP.genere,gd=g?new Date(g).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'',old=g&&Date.now()-new Date(g).getTime()>12*3600e3;
  if($('odHint')){$('odHint').hidden=!old;$('odHint').innerHTML='⚠ Données du <b>'+gd+'</b> : touchez « 📂 Mettre à jour depuis OneDrive » pour avoir la dernière version.'}
- if($('syncSt'))$('syncSt').textContent=g?'Données du '+gd+(LS.get('d3e_impAt','')?' · importées le '+new Date(LS.get('d3e_impAt')).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''):'Aucune donnée pour le moment'}
+ if($('syncSt'))$('syncSt').textContent=g?'Données du '+gd+(LS.get('d3e_impAt','')?' · importées le '+new Date(LS.get('d3e_impAt')).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''):(SNAP&&SNAP.date?'Listes du '+fr(SNAP.date)+' (ancien format, sans heure)':'Aucune donnée pour le moment')}
 // ===== Onglet « En cours » =====
 let LF='';
 const lateD=a=>ISO.test(a.delai||'')&&a.delai<today();
@@ -319,7 +326,7 @@ function tStore(quiet){const T=tRead(),{_id,...test}=T,I=T.info;if(!quiet&&!['r'
  const o={type:'d3e-test',num:I.num,test,photos:TPH.slice(),label:['Test moteur '+(I.num||'(affaire à choisir)'),I.client,[I.famille,I.marque].filter(Boolean).join(' '),'test du '+fr(T.date)].filter(Boolean).join(' · ')+(TPH.length?' · '+TPH.length+' photo(s)':'')};
  if(_id){const x=OUT.find(y=>y.id===_id);if(x){Object.assign(x,o,{cree:new Date().toISOString()});LS.set('d3e_out',OUT);drawOut();return x}}const it=addOut(o);if(it)TST._id=it.id;return it}
 $('bOD').onclick=()=>$('fOD').click();
-$('fOD').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(loadSnap(await f.text(),true,f.name)){LS.set('d3e_impAt',new Date().toISOString());oShow();toast('✔ Données mises à jour : '+((SNAP.affaires||[]).length)+' affaires en cours')}else alert('Import impossible : '+(loadSnap.err||'ce fichier n’est pas d3e_mobile.json.')+'\n\n(Si le fichier est grisé : ⚙ Réglages → Importer le fichier.)')};
+$('fOD').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(loadSnap(await f.text(),true,f.name,f.lastModified)){LS.set('d3e_impAt',new Date().toISOString());oShow();toast('✔ Données '+(SNAP.genere?'du '+fdt(SNAP.genere):'(date inconnue)')+' · '+((SNAP.affaires||[]).length)+' affaires en cours',6000)}else if(!loadSnap.cancel)alert('Import impossible : '+(loadSnap.err||'ce fichier n’est pas d3e_mobile.json.')+'\n\n(Si le fichier est grisé : ⚙ Réglages → Importer le fichier.)')};
 if(SNAP)LS.set('d3e_snap',SNAP);init();
 {if(/[?&](code|error|v)=/.test(location.search)||/cfg=/.test(location.hash))history.replaceState(null,'',location.pathname);const v=LS.get('d3e_view','');show(v||(SNAP&&SNAP.affaires?'list':'new'))}
 </script></body></html>
