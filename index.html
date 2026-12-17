@@ -158,13 +158,13 @@ $('bSendAll').onclick=()=>send(OUT.filter(o=>!o.sent));
 const toBlob=d=>{const [h,b]=d.split(','),m=/:(.*?);/.exec(h)[1],bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:m})};
 const payload=o=>({type:o.type,version:1,id:o.id,cree:o.cree,auteur:o.auteur||'',...(o.type==='d3e-saisie'?{affaire:deepFix(o.affaire)}:o.type==='d3e-test'?{num:o.num,test:o.test}:{num:o.num,statut:o.statut,note:o.note,date:o.date}),photos:o.photos.map((_,i)=>o.id+'_'+(i+1)+'.jpg')});
 function askSent(items){let done=0;const ask=()=>{if(done)return;done=1;document.removeEventListener('visibilitychange',vis);setTimeout(()=>{if(confirm('Le mail a-t-il bien été envoyé ?\nOK = oui, il passe dans l’historique des envois.'))mark(items)},300)},vis=()=>{if(!document.hidden)ask()};document.addEventListener('visibilitychange',vis);setTimeout(()=>{if(!document.hidden)ask()},4000)}
-// objet du mail : CLIENT - demande - famille - réf ; texte : résumé lisible de chaque saisie
-const subj=items=>{const o=items[0],a=o.affaire||{},s=o.type==='d3e-test'?['Fiche de test moteur',o.num,((o.test||{}).info||{}).client,'test du '+fr((o.test||{}).date||'')].filter(Boolean).join(' - '):o.type==='d3e-saisie'?[a.client,a.demande,a.famille,a.modele].filter(Boolean).join(' - '):'Mise à jour '+o.num+(o.statut?' - '+o.statut:'');return(s||'D3E mobile')+(items.length>1?' (+'+(items.length-1)+' autre'+(items.length>2?'s':'')+')':'')};
+// objet du mail : CLIENT - demande - réf ; texte : résumé lisible de chaque saisie
+const subj=items=>{const o=items[0],a=o.affaire||{},s=o.type==='d3e-test'?['Fiche de test moteur',o.num,((o.test||{}).info||{}).client,'test du '+fr((o.test||{}).date||'')].filter(Boolean).join(' - '):o.type==='d3e-saisie'?[a.client,a.demande,a.modele].filter(Boolean).join(' - '):'Mise à jour '+o.num+(o.statut?' - '+o.statut:'');return(s||'D3E mobile')+(items.length>1?' (+'+(items.length-1)+' autre'+(items.length>2?'s':'')+')':'')};
 const summ=items=>items.map(o=>{const a=o.affaire||{},L=(l,v)=>v?l+' : '+v:'';const n=(o.photos||[]).length;
  return(o.type==='d3e-saisie'?['NOUVELLE AFFAIRE',L('Client',a.client),L('Interlocuteur',a.interlocuteur),L('Matériel',[a.famille,a.marque].filter(Boolean).join(' ')),L('Référence',a.modele),L('N° de série',a.sn),L('Puissance',a.puissance),L('RPM',a.rpm),L('Version hardware',a.hardware),L('Version software',a.software),L('Demande',a.demande),L('Référence client',a.info),L('Info panne / symptômes',a.symptome),L('Date d’entrée',a.dateEntree&&fr(a.dateEntree)),L('Délai',a.delai&&fr(a.delai)),L('Attention',[a.alerte,a.alerteTxt].filter(Boolean).join(' ')),a.accessoires?'Accessoires : '+(a.accessoiresTxt||'oui'):'']
   :o.type==='d3e-test'?(()=>{const T=o.test||{},I=T.info||{},e=testEval(T),v=(g,ks)=>ks.map(k=>(T[g]||{})[k]?(T[g][k]+' '+tU(T,g,k)):'—').join(' / ');return['FICHE DE TEST MOTEUR '+(o.num||'(affaire à choisir au bureau)'),L('Client',I.client),L('Matériel',[I.famille,I.marque,I.modele].filter(Boolean).join(' ')),L('N° de série',I.sn),L('Date du test',T.date&&fr(T.date)),L('Couplage',T.couplage==='Autre'?T.coupTxt||'Autre':T.couplage),'Isolement entre enroulements L1-L2 / L2-L3 / L3-L1 : '+v('r',['l12','l23','l31'])+(e.r?' — '+e.r.t:''),'Isolement U / V / W vers terre : '+v('iso',['u','v','w'])+' sous '+((T.iso||{}).tension||'?')+' V'+(e.iso?' — '+e.iso.t:''),'Ohmique U1-U2 / V1-V2 / W1-W2 : '+v('ohm',['u','v','w'])+(e.ohm?' — '+e.ohm.t:''),L('Remarques',T.rem)]})()
   :['MISE À JOUR '+o.num,L('Statut',o.statut),L('Note',o.note)]).concat([L('Photos',n?String(n):''),L('Saisi par',o.auteur)]).filter(Boolean).join('\n')}).join('\n\n');
-async function send(items){if(!items.length)return;await PHREADY;
+async function send(items){if(!items.length)return;try{if(SET.mail&&navigator.clipboard)navigator.clipboard.writeText(SET.mail).then(()=>toast('📋 Destinataire copié : '+SET.mail+' (à coller dans « À » si besoin)'),()=>{})}catch(e){}await PHREADY;
  if(!items.some(o=>o.photos.length)&&SET.mail){const body=summ(items)+'\n\n— à importer dans le suivi des réparations (📱 Mobile → Importer : glisser ce mail) —\n'+JSON.stringify(items.map(payload));
   askSent(items);location.href='mailto:'+encodeURIComponent(SET.mail).replace('%40','@')+'?subject='+encodeURIComponent(subj(items))+'&body='+encodeURIComponent(body);return}
  const files=[];
@@ -181,7 +181,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-17b';
+const APP_V='2026-12-17c';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
@@ -221,7 +221,7 @@ function oShow(){const g=SNAP&&SNAP.genere,gd=g?new Date(g).toLocaleString('fr-F
  if($('syncSt'))$('syncSt').textContent=g?'Données du '+gd+(LS.get('d3e_impAt','')?' · importées le '+new Date(LS.get('d3e_impAt')).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''):(SNAP&&SNAP.date?'Listes du '+fr(SNAP.date)+' (ancien format, sans heure)':'Aucune donnée pour le moment')}
 // ===== Onglet « En cours » =====
 let LF='';
-const lateD=a=>ISO.test(a.delai||'')&&a.delai<today();
+const lateD=a=>ISO.test(a.delai||'')&&a.delai<today()&&!['D','DN','SV','T'].includes(a.statut);   // devis fait ou terminé : on ne surveille plus le délai
 function drawList(){if(!$('llist'))return;const A=(SNAP&&SNAP.affaires)||null;
  if(!A){$('lchips').innerHTML='';$('llist').innerHTML='<div class="info">'+'Touchez « 📂 Mettre à jour depuis OneDrive », puis choisissez <b>d3e_mobile.json</b> dans OneDrive (Parcourir → OneDrive → dossier partagé par le bureau). L’application OneDrive doit être installée et connectée avec votre compte professionnel.'+'</div>';return}
  const c={};A.forEach(a=>c[a.statut]=(c[a.statut]||0)+1);
