@@ -224,7 +224,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-18e';
+const APP_V='2026-12-18f';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
@@ -266,13 +266,14 @@ function oShow(){const g=SNAP&&SNAP.genere,gd=g?new Date(g).toLocaleString('fr-F
 let LF='';
 const lateD=a=>ISO.test(a.delai||'')&&a.delai<today()&&!['D','DN','T'].includes(a.statut);   // devis fait ou terminé : on ne surveille plus le délai (le SAV reste surveillé)
 const survA=a=>!['T','R','D','DN','SV'].includes(a.statut)&&(ageSt(a)||0)>10;
-function drawList(){if(!$('llist'))return;const A=SNAP&&SNAP.affaires?SNAP.affaires.filter(a=>!['D','DN'].includes(a.statut)):null;   // les devis faits ne sont pas listés (travail terminé côté atelier)
+const isDev=a=>['D','DN'].includes(a.statut);
+function drawList(){if(!$('llist'))return;const AL=SNAP&&SNAP.affaires?SNAP.affaires:null,A=AL?AL.filter(a=>LF==='__dev'?isDev(a):!isDev(a)):null;   // les devis faits ne sont pas listés (travail terminé côté atelier)
 
  if(!A){$('lchips').innerHTML='';$('llist').innerHTML='<div class="info">'+'Touchez « 📂 Mettre à jour depuis OneDrive », puis choisissez <b>d3e_mobile.json</b> dans OneDrive (Parcourir → OneDrive → dossier partagé par le bureau). L’application OneDrive doit être installée et connectée avec votre compte professionnel.'+'</div>';return}
- const c={};A.forEach(a=>c[a.statut]=(c[a.statut]||0)+1);
- $('lchips').innerHTML=[['','Toutes',A.length],...ST().filter(s=>c[s[0]]).map(s=>[s[0],s[1],c[s[0]]]),['__late','⚠ Délai dépassé',A.filter(lateD).length],['__age','⏱ À surveiller',A.filter(survA).length],['__alr','⚠️ Attention particulière',A.filter(a=>a.alerte).length],['__acc','🎒 Accessoires',A.filter(a=>a.accessoires).length]].filter(x=>x[2]||!x[0]).map(x=>`<button class="chip${LF===x[0]?' on':''}" data-f="${esc(x[0])}">${esc(x[1])} <b>${x[2]}</b></button>`).join('');
+ const c={};AL.filter(a=>!isDev(a)).forEach(a=>c[a.statut]=(c[a.statut]||0)+1);
+ $('lchips').innerHTML=[['','Toutes',AL.filter(a=>!isDev(a)).length],...ST().filter(s=>c[s[0]]||s[0]==='SV').map(s=>[s[0],s[1],c[s[0]]||0]),['__dev','📄 Devis',AL.filter(isDev).length],['__late','⚠ Délai dépassé',AL.filter(a=>!isDev(a)&&lateD(a)).length],['__age','⏱ À surveiller',AL.filter(a=>!isDev(a)&&survA(a)).length],['__alr','⚠️ Attention particulière',AL.filter(a=>!isDev(a)&&a.alerte).length],['__acc','🎒 Accessoires',AL.filter(a=>!isDev(a)&&a.accessoires).length]].filter(x=>x[2]||!x[0]||x[0]==='SV'||x[0]==='__dev').map(x=>`<button class="chip${LF===x[0]?' on':''}" data-f="${esc(x[0])}">${esc(x[1])} <b>${x[2]}</b></button>`).join('');
  const t=norm($('lq').value).split(/\s+/).filter(Boolean);
- const l=A.filter(a=>(!LF||(LF==='__late'?lateD(a):LF==='__age'?survA(a):LF==='__acc'?a.accessoires:LF==='__alr'?!!a.alerte:agF(LF)?(a.statut===agF(LF).c&&inB(a,agF(LF).b)):a.statut===LF))&&t.every(w=>norm([a.num,a.client,a.interlocuteur,a.famille,a.marque,a.modele,a.sn,a.fournisseur,a.demande,a.symptome,a.alerteTxt,a.accessoiresTxt,(a.notes||[]).map(n=>n.texte).join(' ')].join(' ')).includes(w))).sort(agF(LF)?(x,y)=>ageSt(y)-ageSt(x):(x,y)=>String(y.num).localeCompare(String(x.num)));
+ const l=A.filter(a=>(!LF||(LF==='__dev'?true:LF==='__late'?lateD(a):LF==='__age'?survA(a):LF==='__acc'?a.accessoires:LF==='__alr'?!!a.alerte:agF(LF)?(a.statut===agF(LF).c&&inB(a,agF(LF).b)):a.statut===LF))&&t.every(w=>norm([a.num,a.client,a.interlocuteur,a.famille,a.marque,a.modele,a.sn,a.fournisseur,a.demande,a.symptome,a.alerteTxt,a.accessoiresTxt,(a.notes||[]).map(n=>n.texte).join(' ')].join(' ')).includes(w))).sort(agF(LF)?(x,y)=>ageSt(y)-ageSt(x):(x,y)=>String(y.num).localeCompare(String(x.num)));
  const fg=agF(LF),ban=fg?`<div class="info" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px"><span>Filtre : <b>${esc((AGE_GRP.find(g=>g[0]===fg.c)||[,fg.c])[1])} · ${esc(fg.b[0])}</b></span><button data-clr="1" aria-label="Retirer le filtre" style="width:32px;height:32px;padding:0;margin:0;border-radius:50%">✕</button></div>`:'';
  $('llist').innerHTML=ban+(l.length?'':'<div class="hint">Aucune affaire.</div>')+l.slice(0,200).map(a=>`<div class="card" data-n="${esc(a.num)}"><div class="r"><b>${a.alerte?esc(a.alerte)+' ':''}${esc(a.num)}</b>${pill(a.statut)}</div><div>${esc(a.client)} — ${esc([a.famille,a.marque,a.modele].filter(Boolean).join(' '))}</div><div class="sub">${fg?'<b>Dans l’étape depuis '+ageSt(a)+' j</b> · ':''}Entrée ${fr(a.dateEntree)}${a.delai?' · Délai <span class="'+(lateD(a)?'late':'')+'">'+fr(a.delai)+(lateD(a)?' ⚠':'')+'</span>':''}${a.fournisseur?' · '+esc(a.fournisseur):''}${a.accessoires?' · <span class="acc">🎒</span>':''}</div></div>`).join('')+(l.length>200?'<div class="hint">200 premières affaires : précisez la recherche.</div>':'')}
 $('lq').oninput=drawList;$('lchips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){LF=b.dataset.f;drawList()}};
