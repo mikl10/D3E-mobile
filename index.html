@@ -143,7 +143,7 @@ const QK={client:()=>(LS.get('d3e_lastcli',null)||[...new Set(OUT.slice().revers
 function topOf(k){const t=SNAP&&SNAP.top&&SNAP.top[k];if(t&&t.length)return t.slice(0,6);const m=new Map();OUT.forEach(o=>{const v=o.affaire&&o.affaire[k==='familles'?'famille':'marque'];if(v)m.set(v,(m.get(v)||0)+1)});const l=[...m].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);return[...new Set([...l,...(((SNAP&&SNAP.listes)||{})[k]||[])])].slice(0,6)}
 function drawQk(){document.querySelectorAll('[data-qk]').forEach(d=>{const k=d.dataset.qk,v=($('n_'+k).value||'').trim().toUpperCase();d.innerHTML=QK[k]().map(x=>`<button type="button" data-qv="${esc(x)}"${String(x).toUpperCase()===v?' class="on"':''}>${esc(x)}</button>`).join('')})}
 const UPK=['client','interlocuteur','famille','marque','modele','sn','puissance','rpm','hardware','software','alerteTxt','accessoiresTxt'];   /* tout en majuscules sauf symptôme et info client */
-const FIELDS=[['client','Client *','dl_client'],['interlocuteur','Interlocuteur','dl_inter'],['famille','Famille produit *','dl_famille'],['marque','Marque','dl_marque'],['modele','Référence / modèle'],['sn','N° de série'],['puissance','Puissance','det'],['rpm','RPM','det'],['hardware','Version hardware','det'],['software','Version software','det'],['demande','Demande client'],['info','Référence client','low'],['symptome','Info panne / symptômes','area']];
+const FIELDS=[['client','Client *','dl_client'],['interlocuteur','Interlocuteur','dl_inter'],['famille','Famille produit *','dl_famille'],['marque','Marque','dl_marque'],['modele','Référence / modèle'],['sn','N° de série'],['puissance','Puissance','det'],['rpm','RPM','det'],['hardware','Version hardware','det'],['software','Version software','det'],['demande','Demande client *'],['info','Référence client','low'],['symptome','Info panne / symptômes','area']];
 function buildForm(){const L=(SNAP&&SNAP.listes)||{},dl=(id,l)=>`<datalist id="${id}">${(l||[]).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
  $('frm').innerHTML=dl('dl_client',L.clients)+dl('dl_inter',[])+dl('dl_famille',L.familles)+dl('dl_marque',L.marques)+
  FIELDS.map(([k,l,x])=>(k==='modele'?'':'')+(k==='puissance'?'<details class="dt" id="n_det"><summary>+ Puissance, RPM, versions</summary>':'')+`<label>${l}</label>${k==='demande'?`<input type="hidden" id="n_demande">`:x==='area'?`<textarea id="n_${k}" rows="3"></textarea>`:x==='low'?`<input id="n_${k}" autocomplete="off">`:`<input id="n_${k}"${x&&x!=='det'?` list="${x}"`:''} class="up" autocapitalize="characters" autocomplete="off">`}${QK[k]?`<div class="qk${k==='client'?' c2':''}" data-qk="${k}"></div>`:''}${k==='sn'?'<div id="snh" class="hint"></div>':''}`+(k==='software'?'</details>':'')).join('')+
@@ -158,7 +158,8 @@ function buildForm(){const L=(SNAP&&SNAP.listes)||{},dl=(id,l)=>`<datalist id="$
  $('noSnap').hidden=!!SNAP;
  $('n_sn').oninput=()=>{const k=nk($('n_sn').value),h=$('snh');if(k.length<4||!SNAP){h.innerHTML='';return}const l=(SNAP.passes||[]).filter(p=>nk(p.sn)===k);h.innerHTML=l.length?'<span class="warn">⚠ Déjà passé : '+l.slice(0,4).map(p=>esc(p.num+' ('+fr(p.date)+' · '+p.client+')')).join(' — ')+'</span>':'<span class="ok">✓ Jamais passé</span>'}}
 function collect(){const g=k=>($('n_'+k).value||'').trim(),a={};['client','interlocuteur','famille','marque','modele','sn','puissance','rpm','hardware','software','info','demande','symptome','dateEntree','delai','alerte','alerteTxt'].forEach(k=>a[k]=g(k));a.typeDossier=/^\s*SAV\b/i.test(a.demande)?'SAV':'REE';   /* type du dossier déduit de la demande ; statut posé au bureau (En attente) */a.client=a.client.toUpperCase();a.accessoires=$('n_acc').checked?'1':'';a.accessoiresTxt=a.accessoires?$('n_accTxt').value.trim():'';UPK.forEach(k=>{if(a[k])a[k]=a[k].toUpperCase()});
- if(!a.client||!a.famille){alert('Le client et la famille produit sont obligatoires.');return null}
+ if(!a.client||!a.famille||!a.demande){alert('Le client, la famille produit et la demande client sont obligatoires.');return null}
+ if(!a.modele&&!confirm('Pas de référence / modèle du matériel.\n\nElle sert à l’objet du mail et à proposer le fournisseur habituel.\n\nContinuer sans ?'))return null
  return{type:'d3e-saisie',affaire:a,photos:NEWPH.slice(),label:a.client+' — '+[a.famille,a.marque,a.modele].filter(Boolean).join(' ')+(NEWPH.length?' · '+NEWPH.length+' photo(s)':'')}}
 function resetForm(){NEWPH=[];drawPh($('ph'),NEWPH);buildForm()}
 $('bSave').onclick=()=>{const o=collect();if(!o)return;if(!addOut(o))return;resetForm();toast('Enregistré : à envoyer plus tard');show('out')};
@@ -210,7 +211,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-17k';
+const APP_V='2026-12-18a';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
