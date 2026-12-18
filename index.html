@@ -118,7 +118,7 @@ const HOME_ST=['ATT','E','R','SV'];   // statistiques de l'accueil : seules ces 
 function drawHome(){const A0=(SNAP&&SNAP.affaires)||null,A=A0&&A0.filter(a=>HOME_ST.includes(a.statut));if(!$('v_home'))return;
  if(!A){$('v_home').innerHTML='<h2>🏠 Accueil</h2><div class="info">Aucune donnée pour le moment : allez dans <b>📋 En cours</b> puis « 🔄 » en haut à droite.</div>';return}
  const col=c=>((ST().find(x=>x[0]===c)||[])[2])||'#999',age=ageSt,
-  surv=a=>stEt(a.statut)<2&&(age(a)||0)>10,
+  surv=a=>stEt(a.statut)<2&&!enSommeil(a)&&(age(a)||0)>10,
   urg=(((SNAP.settings&&SNAP.settings.alertes)||[]).find(x=>/urgent/i.test(x[1]||''))||['🔥'])[0],isU=a=>a.alerte&&a.alerte===urg,
   dLate=a=>Math.max(1,Math.round((Date.parse(today())-Date.parse(a.delai))/864e5)),
   lab=a=>[a.famille,a.marque,a.modele].filter(Boolean).join(' ');
@@ -240,7 +240,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-18o';
+const APP_V='2026-12-18p';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
@@ -285,7 +285,9 @@ let LF='';
 const STDEF0={ATT:{et:0,fam:'ATT'},E:{et:1,fam:'E'},D:{et:2,fam:'DEV'},DN:{et:2,fam:'DEV'},DR:{et:2,fam:'DEV'},SV:{et:2,fam:'SV'},R:{et:3,fam:'R'},DC:{et:3,fam:'R'},T:{et:4,fam:'T'}};
 const SDF=c=>((SNAP&&SNAP.settings&&SNAP.settings.stdef)||STDEF0)[c]||{et:-1,fam:c},stEt=c=>SDF(c).et,stFam=c=>SDF(c).fam;
 const lateD=a=>ISO.test(a.delai||'')&&a.delai<today()&&!(stFam(a.statut)==='DEV'||a.statut==='T');   // devis fait ou terminé : on ne surveille plus le délai (le SAV reste surveillé)
-const survA=a=>stEt(a.statut)<2&&(ageSt(a)||0)>10;
+// affaire « en sommeil » : délai repoussé au-delà du délai par défaut (15 j) → hors « À traiter », « Relances » et « À surveiller »
+const enSommeil=a=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(a.delai||''))return false;const DJ=+(SNAP&&SNAP.settings&&SNAP.settings.delaiJours)||15;return Math.round((Date.parse(a.delai)-Date.parse(today()))/864e5)>DJ};
+const survA=a=>stEt(a.statut)<2&&!enSommeil(a)&&(ageSt(a)||0)>10;
 const isDev=a=>stFam(a.statut)==='DEV';
 function drawList(){if(!$('llist'))return;const AL=SNAP&&SNAP.affaires?SNAP.affaires:null,TM=(SNAP&&SNAP.termines)||[],A=AL?(LF==='__term'?TM:AL.filter(a=>LF==='__dev'?isDev(a):!isDev(a))):null;   // les devis faits ne sont pas listés (travail terminé côté atelier)
 
