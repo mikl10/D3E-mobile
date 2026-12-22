@@ -4,6 +4,8 @@
 :root{--navy:#29235c;--cy:#00a8d5;--bg:#f2f6fa;--c:#fff;--t:#29235c;--m:#6a6f8f;--b:#d5dbe8;--or:#e8890c}
 @media(prefers-color-scheme:dark){:root{--bg:#15142b;--c:#1e1c3d;--t:#e8eaf6;--m:#9a9fc4;--b:#363463}}
 html[data-th=clair]{--bg:#f2f6fa;--c:#fff;--t:#29235c;--m:#6a6f8f;--b:#d5dbe8;color-scheme:light}html[data-th=sombre]{--bg:#15142b;--c:#1e1c3d;--t:#e8eaf6;--m:#9a9fc4;--b:#363463;color-scheme:dark}
+/* iPhone, appli sur l'écran d'accueil, barre de l'heure transparente : si le contenu est plus court que l'écran, iOS retire la hauteur de cette barre → barre du bas décalée et bande noire. La page fait donc toujours l'écran + cette hauteur */
+html{min-height:calc(100% + env(safe-area-inset-top))}
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--t);padding-bottom:84px}
 header{position:sticky;top:0;z-index:5;background:linear-gradient(var(--navy) env(safe-area-inset-top),#fff 0);border-bottom:3px solid var(--cy);display:flex;align-items:center;gap:10px;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top))}
 header img{height:34px}header b{color:var(--navy);flex:1;font-size:17px}header small{color:#6a6f8f;font-size:11px;text-align:right}
@@ -273,7 +275,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-22a';
+const APP_V='2026-12-22b';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
