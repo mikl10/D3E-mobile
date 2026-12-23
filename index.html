@@ -159,7 +159,7 @@ function drawHome(){const A0=(SNAP&&SNAP.affaires)||null,A=A0&&A0.filter(a=>HOME
  const kp=(g,l,v,d,c)=>`<button data-g="${g}"><b style="color:${c||'var(--t)'}">${v}</b>${l}${d}</button>`;
  let h='<h2>🏠 Accueil</h2><div class="hint" style="margin:-4px 0 10px">Données '+(SNAP.genere?'du '+fdt(SNAP.genere):'(date inconnue)')+'</div><button class="pend" data-pend hidden></button>'
   +'<div class="hk">'+kp('','en cours',A.length,dl('n',A.length,0))+kp('__age','⏱ à surveiller',nS,dl('s',nS,1),nS?'#e08a1e':'')+kp('__late','⚠ délai dépassé',nL,dl('l',nL,1),nL?'#c62828':'')+'</div>';
- const U=A0.filter(isU).sort((x,y)=>String(x.delai||'9999').localeCompare(String(y.delai||'9999')));
+ const U=A0.filter(a=>isU(a)&&!isDev(a)).sort((x,y)=>String(x.delai||'9999').localeCompare(String(y.delai||'9999')));
  if(U.length)h+=`<div class="hc ur"><h3>${esc(urg)} Urgentes <small>${U.length}</small></h3>`+U.slice(0,8).map(a=>`<div class="hit" data-n="${esc(a.num)}" style="--hc:#c62828"><span class="hi">${esc(urg)}</span><div><b>${esc(a.num)} · ${esc(a.client)}</b><span>${esc(lab(a))}${a.alerteTxt?' — '+esc(a.alerteTxt):''}${a.delai?' · délai '+fr(a.delai):''}</span></div>${pill(a.statut)}</div>`).join('')+(U.length>8?'<div class="hint">8 premières : voir En cours.</div>':'')+'</div>';
  const cnt={};A.forEach(a=>cnt[a.statut]=(cnt[a.statut]||0)+1);const sts=ST().filter(x=>cnt[x[0]]),nAlr=A.filter(a=>a.alerte).length;
  h+=`<div class="hc"><h3>Où en sont les affaires <small>${A.length}</small></h3><div class="hbar">`+sts.map(x=>`<span style="flex:${cnt[x[0]]};background:${col(x[0])}"></span>`).join('')+'</div><div class="hlg">'+sts.map(x=>`<button data-g="${esc(x[0])}"><i style="background:${col(x[0])}"></i>${esc(x[1])} ${cnt[x[0]]}</button>`).join('')+(nAlr?`<button data-g="__alr"><i style="background:#e67e22"></i>⚠️ Attention ${nAlr}</button>`:'')+'</div></div>';
@@ -279,7 +279,7 @@ function memInfo(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=lo
 // adresse de la page (sans paramètres) et partage du lien
 // ===== Mise à jour de la page : l'icône de l'écran d'accueil garde parfois une ancienne version en mémoire =====
 // APP_V change à chaque publication ; la page relit sa propre adresse sur internet (sans cache) et propose de se recharger si la version a changé
-const APP_V='2026-12-22d';
+const APP_V='2026-12-23a';
 function reloadFresh(){location.replace(PG_URL+'?v='+Date.now())}
 async function chkUpd(){if(!/^https?:/.test(location.href)||!navigator.onLine||Date.now()-(chkUpd.at||0)<60000)return;chkUpd.at=Date.now();
  try{const t=await(await fetch(PG_URL+'?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APP_V='([^']+)'/);if(!m||m[1]===APP_V)return;
